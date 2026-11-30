@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CSP: สคริปต์ในหน้านี้อนุญาตด้วย hash ของเนื้อหา ถ้าแก้อะไรในบล็อก script (รวมบรรทัด CDM_CONFIG) ต้องรัน node tools/csp.cjs ก่อน commit ทุกครั้ง ไม่งั้นเบราว์เซอร์จะไม่รันสคริปต์และหน้าจะว่างเปล่า (ตรวจได้ด้วย node tools/csp.cjs แล้วตามด้วยตัวเลือก check) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-EylUTESjV9vF0tgJ7qPGjWGCYbIhg5MQHcA+d4MwFHc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-y/ppC36dQZJmyIRXnYkmd5QkqU/myKbrRLOOZACmPMk='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CDM Contract Console</title>
 <meta name="theme-color" content="#070b09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1083,6 +1083,10 @@ async function apiWriteCompat(p){
     out.streamersAdded += r.created.length;
     out.skippedStreamers.push(...r.skipped.map(x => x.id));
   }
+  // ส่งเข้าระบบสำเร็จแล้ว: ไม่เก็บข้อมูลธนาคาร/TIN จากไฟล์นำเข้าค้างไว้ในเบราว์เซอร์ (ถ้าส่งไม่สำเร็จจะ throw ก่อนถึงบรรทัดนี้ จึงยังส่งซ้ำได้)
+  let stripped = false;
+  (p.streamers || []).forEach(s => IMPORT_EXTRA_COLS.forEach(k => { if (k in s) { delete s[k]; stripped = true; } }));
+  if (stripped) save();
   for (const part of apiChunk(p.contracts || [], 400)) {
     const r = await apiFetch("POST", "/contracts", { contracts: part });
     out.contractsAdded += r.created.length;
@@ -1513,6 +1517,17 @@ const STREAMER_COLS = ["streamer_id","streamer_name","legal_name","email","phone
   "channel_url","project","active_status","notes","updated_at",
   "legal_name_th","address_th","national_id",
   "default_fee","default_wallet_points","default_clips_per_month"];
+/* ช่องเสริมที่รับเฉพาะตอนนำเข้าจากไฟล์ CSV (API รับอยู่แล้ว) — ไม่รวมใน STREAMER_COLS เพราะข้อมูลที่ดึงจากระบบปิดบังเลขบัญชี/TIN
+   และไม่ต้องการเก็บข้อมูลธนาคารค้างไว้ในเบราว์เซอร์ (ลบออกหลังส่งเข้าระบบสำเร็จ ดู apiWriteCompat) */
+const IMPORT_EXTRA_COLS = ["bank_name","bank_account_name","bank_account_no","bank_swift_code","tin",
+  "channel_name","channel_handle","game_account_id","messaging_platform"];
+/** แถว CSV -> สตรีมเมอร์ในเครื่อง: ช่องหลักครบทุกช่อง + ช่องเสริมเฉพาะที่มีค่า */
+const csvStreamer = o => {
+  const rec = {};
+  STREAMER_COLS.forEach(k => rec[k] = o[k] || "");
+  IMPORT_EXTRA_COLS.forEach(k => { if (o[k]) rec[k] = o[k]; });
+  return rec;
+};
 
 /* ══════════ ภาษาไทย — ต้องเหมือนกับ WF-01 ทุกตัวอักษร ══════════ */
 const TH_MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน",
@@ -1906,7 +1921,7 @@ async function pushStreamersNow(){
     if (!out.ok) throw new Error(out.error || "ไม่ทราบสาเหตุ");
     say(`ส่งขึ้นชีตแล้ว — เพิ่มใหม่ ${out.streamersAdded} คน (คนที่มีอยู่แล้วถูกข้ามให้เอง ไม่ซ้ำ)`);
     pullFromSheet(true);
-    return { ok:true, added: out.streamersAdded };
+    return { ok:true, added: out.streamersAdded, skipped: out.skippedStreamers || [] };
   } catch(err){
     say("ส่งขึ้นชีตไม่สำเร็จ: " + err.message);
     return { ok:false, reason:"error", error: err.message };
@@ -1920,14 +1935,20 @@ $("fileStreamers").addEventListener("change", e => {
     const objs = csvToObjects(t, "streamer_id");
     if (!objs) return toast("ไม่พบคอลัมน์ streamer_id","bad");
     let a=0,u=0;
+    /* ระบบใหม่ไม่เขียนทับคนที่มีรหัสอยู่แล้ว — จึงไม่แก้ข้อมูลในเครื่องของคนกลุ่มนี้ด้วย (ไม่งั้นหน้าจอจะโชว์ข้อมูลที่ระบบไม่ได้บันทึก) */
+    const inSystem = new Set(API_MODE ? (DB.sheet.streamers || []).map(s => String(s.streamer_id)) : []);
+    const already = [];
+    const imported = new Set();
     objs.forEach(o => {
-      const rec={}; STREAMER_COLS.forEach(k=>rec[k]=o[k]||"");
+      const rec = csvStreamer(o);
       if (!rec.streamer_id) return;
+      if (inSystem.has(rec.streamer_id)) { already.push(rec.streamer_id); return; }
       // เขียนทับ updated_at ด้วยวันนี้เสมอ — ไม่งั้นใช้ค่าที่ติดมาจากไฟล์ CSV เอง (มักเป็นวันที่ทำไฟล์ ไม่ใช่วันที่นำเข้าจริง)
       // ทำให้เรียง "เพิ่ม/แก้ล่าสุด" ผิดที่ คนเพิ่งนำเข้าไม่ขึ้นเป็นรายการล่าสุด
       rec.updated_at = todayISO();
       const i = DB.streamers.findIndex(s=>s.streamer_id===rec.streamer_id);
       if (i>=0){ DB.streamers[i]=rec; u++; } else { DB.streamers.push(rec); a++; }
+      imported.add(rec);
     });
     streamerPage = 1;
     save(); render();
@@ -1937,6 +1958,19 @@ $("fileStreamers").addEventListener("change", e => {
     }
     // นำเข้าแล้วส่งขึ้นชีตต่อให้เลย ไม่ต้องกดปุ่มแยกอีกขั้น
     const r = await pushStreamersNow();
+    if (API_MODE) {
+      // นำเข้าไม่สำเร็จ: ถอนแถวจากไฟล์รอบนี้ออกจากเครื่อง ไม่งั้นแถวที่ผิดจะถูกส่งพ่วงไปกับการนำเข้าครั้งถัดไปจนไฟล์ที่ถูกต้องโดนปฏิเสธด้วย
+      // (และไม่เก็บข้อมูลธนาคารค้างในเบราว์เซอร์)
+      if (!r.ok) { DB.streamers = DB.streamers.filter(s => !imported.has(s)); save(); render(); }
+      // ตัวเลขจากระบบจริง (ไม่ใช่การนับในเครื่อง) + บอกชัดว่าใครถูกข้าม
+      const skipped = [...new Set([...already, ...(r.skipped || [])])];
+      const note = skipped.length
+        ? `\nข้าม ${skipped.length} คนที่มีรหัสนี้ในระบบแล้ว (ไม่ได้เขียนทับ): ${skipped.slice(0,10).join(", ")}${skipped.length > 10 ? " …" : ""}` : "";
+      toast(r.ok
+        ? `นำเข้าแล้ว — เพิ่มใหม่ในระบบ ${r.added} คน${note}`
+        : `นำเข้าไม่สำเร็จ ยังไม่ได้บันทึกเข้าระบบ: ${r.error || ""}\nแก้ไฟล์แล้วนำเข้าใหม่ได้${note}`, r.ok ? "ok" : "bad");
+      return;
+    }
     toast(r.ok
       ? `นำเข้าแล้ว — เพิ่ม ${a} คน, อัปเดต ${u} คน · ส่งขึ้นชีตแล้ว`
       : `นำเข้าแล้ว — เพิ่ม ${a} คน, อัปเดต ${u} คน · ส่งขึ้นชีตไม่สำเร็จ: ${r.error || ""}\nกด “ส่งขึ้นชีต” เพื่อลองใหม่ได้`, r.ok ? "ok" : "bad");
@@ -3353,7 +3387,7 @@ function handleFiles(files){
     else if (name==="Streamer_Master"){
       objs.forEach(o => {
         if (!o.streamer_id) return;
-        const rec={}; STREAMER_COLS.forEach(k=>rec[k]=o[k]||"");
+        const rec = csvStreamer(o);
         // เหมือนกับ "นำเข้า CSV" ที่แท็บสตรีมเมอร์ — วันนี้คือวันที่นำเข้าจริง ไม่ใช่วันที่ในไฟล์
         rec.updated_at = todayISO();
         const i = DB.streamers.findIndex(s=>s.streamer_id===rec.streamer_id);
