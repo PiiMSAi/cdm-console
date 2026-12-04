@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CSP: สคริปต์ในหน้านี้อนุญาตด้วย hash ของเนื้อหา ถ้าแก้อะไรในบล็อก script (รวมบรรทัด CDM_CONFIG) ต้องรัน node tools/csp.cjs ก่อน commit ทุกครั้ง ไม่งั้นเบราว์เซอร์จะไม่รันสคริปต์และหน้าจะว่างเปล่า (ตรวจได้ด้วย node tools/csp.cjs แล้วตามด้วยตัวเลือก check) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-y/ppC36dQZJmyIRXnYkmd5QkqU/myKbrRLOOZACmPMk='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-sx7lzH+aoId+cuuhp3Ln0aF+NgD7AJaLtNOhGtsUBTI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CDM Contract Console</title>
 <meta name="theme-color" content="#070b09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -442,6 +442,7 @@
   .errbox summary{cursor:pointer}
   /* โหมด api: ซ่อนการ์ดที่ใช้เฉพาะระบบเดิม */
   .api-mode .legacy-only{display:none !important}
+  body:not(.api-mode) .api-only{display:none !important}
 </style>
 </head>
 <body>
@@ -575,15 +576,36 @@
             <option>Facebook</option><option>YouTube</option><option>TikTok</option><option>Twitch</option><option>Other</option></select></div>
           <div class="f"><label>โครงการ</label><input id="s_project"></div>
           <div class="f"><label>สถานะ</label><select id="s_active"><option>Active</option><option>Inactive</option></select></div>
-          <div class="f"><label>เบอร์โทร</label><input id="s_phone"></div>
+          <div class="f"><label>เบอร์โทร</label><input id="s_phone" placeholder="สัญญา Cabal ID ต้องใช้"></div>
         </div>
+        <div class="api-only">
+          <div class="callout" style="margin:12px 0 6px"><b>ช่องและบัญชีเกม</b>
+            Cabal PH ต้องใช้ Game account ID · Cabal ID ต้องใช้แอปแชท · ชื่อช่องเว้นว่างได้ถ้าเหมือนชื่อในวงการ</div>
+          <div class="grid">
+            <div class="f"><label>ชื่อช่อง</label><input id="s_chname" placeholder="ว่าง = ใช้ชื่อในวงการ"></div>
+            <div class="f"><label>แฮนเดิลช่อง</label><input id="s_handle" placeholder="เช่น @channelname"></div>
+            <div class="f"><label>Game account ID</label><input id="s_gameid" placeholder="สัญญา Cabal PH ต้องใช้"></div>
+            <div class="f"><label>แอปแชท</label><input id="s_msg" list="s_msg_list" placeholder="เช่น WhatsApp">
+              <datalist id="s_msg_list"><option value="WhatsApp"><option value="LINE"><option value="Discord"><option value="Messenger"><option value="Telegram"></datalist></div>
+          </div>
+        </div>
+        <div class="callout" style="margin:12px 0 6px"><b>ยืนยันตัวตนและบัญชีรับเงิน</b>
+          เลขบัตร: CDM/P2W ใช้บัตรไทย 13 หลัก, Cabal ID ใช้ NIK 16 หลัก, CDM SEA ใช้พาสปอร์ตหรือบัตร (Cabal PH ไม่ใช้)<span class="api-only">
+          · บัญชีธนาคาร: Cabal PH, Cabal ID และ CDM SEA ต้องใช้ · SWIFT และเลขผู้เสียภาษีเว้นว่างได้</span></div>
+        <div class="grid">
+          <div class="f"><label>เลขบัตรประชาชน / NIK / พาสปอร์ต</label><input id="s_nid" autocomplete="off"></div>
+          <div class="f api-only"><label>เลขผู้เสียภาษี (TIN / NPWP)</label><input id="s_tin" autocomplete="off"></div>
+          <div class="f api-only"><label>ธนาคาร</label><input id="s_bank" autocomplete="off" placeholder="เช่น BDO, BCA"></div>
+          <div class="f api-only"><label>ชื่อบัญชี</label><input id="s_accname" autocomplete="off"></div>
+          <div class="f api-only"><label>เลขที่บัญชี</label><input id="s_accno" autocomplete="off"></div>
+          <div class="f api-only"><label>SWIFT code</label><input id="s_swift" autocomplete="off"></div>
+        </div>
+        <button id="nidReveal" type="button" class="sm" style="display:none; margin-top:8px">แสดงเลขเต็ม (บัตร · ภาษี · บัญชี) — ระบบบันทึกการเปิดดู</button>
         <div class="callout" style="margin:12px 0 6px"><b>สำหรับสัญญาภาษาไทย (CDM / P2W)</b>
-          สี่ช่องล่างนี้ใช้เฉพาะสัญญาไทย ถ้าทำเฉพาะ Cabal PH เว้นว่างได้</div>
+          สองช่องล่างนี้ใช้เฉพาะสัญญาไทย</div>
         <div class="grid">
           <div class="f"><label>ชื่อ-นามสกุลไทย</label><input id="s_legal_th" placeholder="ใช้กับสัญญา CDM/P2W เช่น นาย สมชาย ใจดี"></div>
           <div class="f"><label>ที่อยู่ภาษาไทย</label><input id="s_addr_th"></div>
-          <div class="f"><label>เลขบัตรประชาชน</label><input id="s_nid" inputmode="numeric" placeholder="13 หลัก เช่น 1234567890123"></div>
-
         </div>
         <div class="callout" style="margin:14px 0 6px"><b>ค่าตอบแทนตั้งต้น</b>
           กรอกไว้ครั้งเดียว เวลาสร้างรอบสัญญาระบบจะเติมให้อัตโนมัติ —
@@ -599,9 +621,8 @@
           <span class="hint" id="sFormHint"></span>
         </div>
         <div class="callout warn"><b>เก็บข้อมูลอ่อนไหวเท่าที่สัญญาต้องใช้</b>
-          เลขบัตรประชาชนจำเป็นเฉพาะสัญญา CDM/P2W ที่พิมพ์ลงในเอกสาร —
-          สัญญา Cabal PH ไม่ใช้ ไม่ต้องกรอก ·
-          <b>ห้ามกรอกเลขพาสปอร์ต เลขบัญชีธนาคาร หรือพร้อมเพย์</b> ไม่มีสัญญาฉบับไหนใช้</div>
+          กรอกเฉพาะช่องที่สัญญาของคนนั้นพิมพ์ลงในเอกสาร · เลขบัตร เลขภาษี และเลขบัญชีที่บันทึกแล้วจะแสดงแบบปิดบัง
+          ถ้าจะแก้ให้พิมพ์เลขใหม่ทั้งหมด · <b>ไม่ต้องกรอกพร้อมเพย์</b> ไม่มีสัญญาฉบับไหนใช้</div>
       </div>
     </div>
   </div>
@@ -1789,7 +1810,7 @@ $("stPagePrev").addEventListener("click", () => { streamerPage--; render(); });
 $("stPageNext").addEventListener("click", () => { streamerPage++; render(); });
 $("addStreamer").addEventListener("click", () => openForm(null));
 $("cancelStreamer").addEventListener("click", () => {
-  editingId = null;
+  fillForm(null);     // ล้างฟอร์ม ไม่ให้ข้อมูล (รวมบัญชีธนาคาร) ของคนนี้ติดไปกับคนถัดไป
   $("tabs").querySelector('button[data-p="streamers-list"]').click();
 });
 
@@ -1812,9 +1833,18 @@ function nextStreamerId(name){
   do { n++; id = p + String(n).padStart(3, "0"); } while (used.has(id));
   return id;
 }
-function openForm(id){
+/* ช่องที่เก็บในระบบเท่านั้น (โหมดใหม่) — ไม่อยู่ใน STREAMER_COLS จึงไม่ค้างในเบราว์เซอร์ และตอนแก้ไขส่งเฉพาะช่องที่เปลี่ยน
+   ไม่งั้นช่องที่โหลดมาไม่ครบจะถูกบันทึกทับเป็นค่าว่าง */
+const EXTRA_INPUTS = { s_chname:"channel_name", s_handle:"channel_handle", s_gameid:"game_account_id", s_msg:"messaging_platform",
+  s_tin:"tin", s_bank:"bank_name", s_accname:"bank_account_name", s_accno:"bank_account_no", s_swift:"bank_swift_code" };
+let extraStart = {}, nidStart = "";
+/** เติมฟอร์มด้วยข้อมูลของคนนั้น (id ว่าง = ฟอร์มเปล่า) โดยไม่เปลี่ยนหน้า */
+function fillForm(id){
   editingId = id;
   const s = id ? findStreamer(id) : null;
+  const sys = id ? sheetStreamer(id) : null;
+  extraStart = {};
+  for (const [el, key] of Object.entries(EXTRA_INPUTS)) $(el).value = extraStart[key] = sys?.[key] || s?.[key] || "";
   $("s_id").value = s ? s.streamer_id : "";
   $("s_id").disabled = !!s;
   $("s_id").dataset.touched = "";
@@ -1829,7 +1859,7 @@ function openForm(id){
   $("s_phone").value = s?.phone || "";
   $("s_legal_th").value = s?.legal_name_th || "";
   $("s_addr_th").value  = s?.address_th || "";
-  $("s_nid").value      = s?.national_id || "";
+  $("s_nid").value      = nidStart = sys?.national_id || s?.national_id || "";
   setupNidReveal(id);
 
   $("s_dfee").value     = s?.default_fee || "";
@@ -1837,6 +1867,9 @@ function openForm(id){
   $("s_dclips").value   = s?.default_clips_per_month || "";
   $("sFormHint").textContent = s ? "กำลังแก้ไข " + s.streamer_id : "id สร้างจากชื่อช่องให้อัตโนมัติ แก้เองได้";
   $("streamerFormTitle").textContent = s ? `แก้ไขสตรีมเมอร์ — ${s.streamer_name || s.streamer_id}` : "เพิ่มสตรีมเมอร์ใหม่";
+}
+function openForm(id){
+  fillForm(id);
   $("tabs").querySelector('button[data-p="streamers-add"]').click();
   $("s_name").focus();
 }
@@ -1860,7 +1893,8 @@ $("saveStreamer").addEventListener("click", () => {
     project:$("s_project").value.trim(), active_status:$("s_active").value,
     notes: prev?.notes || sheetStreamer($("s_id").value.trim())?.notes || "", updated_at:todayISO(),
     legal_name_th:$("s_legal_th").value.trim(), address_th:$("s_addr_th").value.trim(),
-    national_id:$("s_nid").value.replace(/[\s-]/g,""),
+    // ตัวเลขล้วนตัดเว้นวรรค/ขีดออก — เลขพาสปอร์ตหรือบัตรต่างชาติที่มีตัวอักษรเก็บตามที่พิมพ์
+    national_id:(v => /^[\d\s-]*$/.test(v) ? v.replace(/[\s-]/g,"") : v)($("s_nid").value.trim()),
     default_fee:$("s_dfee").value.replace(/,/g,"").trim(),
     default_wallet_points:$("s_dwallet").value.replace(/,/g,"").trim(),
     default_clips_per_month:$("s_dclips").value.trim(),
@@ -1872,12 +1906,25 @@ $("saveStreamer").addEventListener("click", () => {
     bad.push("ชื่อตามกฎหมาย (อังกฤษหรือไทยอย่างน้อยหนึ่งอย่าง)");
   if (blank(rec.email)) bad.push("อีเมล"); else if (!EMAIL_RE.test(rec.email)) bad.push("อีเมล (รูปแบบผิด)");
   if (bad.length) return toast("กรอกไม่ครบ: " + bad.join(", "),"bad");
-  if (rec.national_id && !String(rec.national_id).includes("*") && !/^\d{13}$/.test(rec.national_id))
-    return toast("เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก","bad");
+  // ความยาวตามชนิดสัญญา (13 / 16 หลัก) ตรวจตอนสร้างสัญญา — ที่นี่กันเฉพาะค่าที่ผิดแน่ ๆ
+  if (rec.national_id && !String(rec.national_id).includes("*") && !/^[A-Za-z0-9 .\/-]{5,30}$/.test(rec.national_id))
+    return toast("เลขบัตร/พาสปอร์ตใช้ได้เฉพาะตัวเลขและตัวอักษรอังกฤษ 5–30 ตัว","bad");
+  // ช่องเสริม: คนที่อยู่ในระบบแล้วส่งเฉพาะที่เปลี่ยน (ล้างช่อง = ล้างค่า) คนใหม่ส่งเฉพาะที่กรอก
+  const extras = {};
+  const inSystem = !!sheetStreamer(rec.streamer_id);
+  if (API_MODE) for (const [el, key] of Object.entries(EXTRA_INPUTS)) {
+    const v = $(el).value.trim();
+    if (editingId && inSystem ? v === extraStart[key] : !v) continue;
+    if (v.includes("*") && (key === "tin" || key === "bank_account_no"))
+      return toast("เลขภาษี/เลขบัญชีที่จะแก้ ให้พิมพ์ใหม่ทั้งหมด (ห้ามมี *)","bad");
+    extras[key] = v;
+  }
   for (const [k, lab] of [["default_fee","ค่าจ้างตั้งต้น"],["default_wallet_points","points ตั้งต้น"],
                           ["default_clips_per_month","คลิป/ไลฟ์ตั้งต้น"]])
     if (rec[k] && isNaN(Number(rec[k]))) return toast(lab + " ต้องเป็นตัวเลข","bad");
-  if (!editingId && findStreamer(rec.streamer_id)) return toast("streamer_id นี้มีอยู่แล้ว","bad");
+  if (!editingId && (findStreamer(rec.streamer_id) || (API_MODE && inSystem))) return toast("streamer_id นี้มีอยู่แล้ว","bad");
+
+  if (API_MODE) return saveStreamerApi(rec, extras, !!editingId && inSystem, $("s_nid").value.trim() === nidStart);
 
   if (editingId) DB.streamers[DB.streamers.findIndex(s=>s.streamer_id===editingId)] = rec;
   else DB.streamers.push(rec);
@@ -1907,6 +1954,35 @@ $("saveStreamer").addEventListener("click", () => {
         "\nข้อมูลในเครื่องนี้บันทึกแล้ว แต่ในชีตยังไม่มี — เครื่องอื่นจะยังไม่เห็นจนกว่าจะลองใหม่", "bad"));
   }
 });
+/* โหมดใหม่: บันทึกเข้าระบบให้สำเร็จก่อน แล้วค่อยปิดฟอร์ม — ถ้าไม่สำเร็จ ข้อมูลที่กรอก (รวมบัญชีธนาคาร) ยังอยู่บนหน้าจอให้ลองใหม่ */
+async function saveStreamerApi(rec, extras, update, nidUntouched){
+  const id = rec.streamer_id, btn = $("saveStreamer"), send = { ...rec, ...extras };
+  if (update && nidUntouched) delete send.national_id;     // ไม่ได้แก้เลขบัตร = ไม่ส่ง (กันช่องที่โหลดมาว่างไปลบของในระบบ)
+  btn.disabled = true; $("sFormHint").textContent = "กำลังบันทึกลงระบบ...";
+  try {
+    if (update) await updateSheetRows("Streamer_Master", "streamer_id", [send]);
+    else {
+      const out = await callScript({ action:"write", contracts:[], streamers:[send], contractCols:TRACKER_COLS, streamerCols:STREAMER_COLS });
+      if (!out.ok) throw new Error(out.error || "ไม่ทราบสาเหตุ");
+      if ((out.skippedStreamers || []).includes(id)) throw new Error("รหัสนี้มีอยู่ในระบบแล้ว ใช้รหัสอื่น");
+    }
+    // ไม่เก็บเลขบัตรเต็มไว้ในเบราว์เซอร์ — การดึงข้อมูลรอบถัดไปจะเติมค่าแบบปิดบังให้
+    const local = { ...rec, national_id: rec.national_id.includes("*") ? rec.national_id : "" };
+    const i = DB.streamers.findIndex(s => s.streamer_id === id);
+    if (i >= 0) DB.streamers[i] = local; else DB.streamers.push(local);
+    if (sheetStreamer(id)) Object.assign(sheetStreamer(id), local); else DB.sheet.streamers.push({ ...local });
+    // ผู้ใช้ยังอยู่ที่ฟอร์มของคนนี้ -> ล้างฟอร์ม (ไม่ให้บัญชีธนาคารติดไปกับคนถัดไป) แล้วกลับไปหน้ารายชื่อ
+    const stillHere = $("s_id").value.trim() === id;
+    if (stillHere) fillForm(null);
+    save(); render();
+    if (stillHere) $("tabs").querySelector('button[data-p="streamers-list"]').click();
+    toast(`บันทึก ${id} ลงระบบแล้ว`, "ok");
+    pullFromSheet(true);     // ดึงค่าล่าสุด (เลขอ่อนไหวกลับมาแบบปิดบัง)
+  } catch (err) {
+    $("sFormHint").textContent = "ยังไม่ได้บันทึก";
+    toast("บันทึกไม่สำเร็จ ยังไม่ได้บันทึกเข้าระบบ: " + err.message, "bad");
+  } finally { btn.disabled = false; }
+}
 /* ส่งสตรีมเมอร์ทั้งก้อนในเครื่องขึ้นชีต — ใช้ทั้งตอนนำเข้า CSV (อัตโนมัติ) และปุ่ม "ส่งขึ้นชีต" (มือ)
    คนที่เคยส่งไปแล้วจะถูกข้ามให้เอง (skippedStreamers) ไม่ใช่ error ไม่ต้องกลัวส่งซ้ำ */
 async function pushStreamersNow(){
@@ -3215,18 +3291,20 @@ async function changePassword(problem){
 /** แถวสตรีมเมอร์ในหน้าจอเห็นเลขบัตรแบบปิดบัง — ผู้ดูแลกดปุ่มนี้เพื่อขอเลขเต็มมาแก้ (ระบบบันทึกว่าใครเปิดดู) */
 function setupNidReveal(id){
   if (!API_MODE) return;
-  const el = $("s_nid");
-  let btn = document.getElementById("nidReveal");
-  if (!btn) {
-    btn = document.createElement("button");
-    btn.id = "nidReveal"; btn.type = "button"; btn.className = "sm"; btn.style.marginTop = "6px";
-    btn.textContent = "แสดงเลขบัตรเต็ม (ระบบบันทึกการเปิดดู)";
-    el.insertAdjacentElement("afterend", btn);
-  }
-  btn.style.display = (id && !isViewer() && String(el.value).includes("*")) ? "" : "none";
+  const btn = $("nidReveal");
+  const masked = { s_nid:"national_id", s_tin:"tin", s_accno:"bank_account_no" };
+  btn.style.display = (id && !isViewer() && Object.keys(masked).some(x => String($(x).value).includes("*"))) ? "" : "none";
   btn.onclick = async () => {
     btn.disabled = true;
-    try { const r = await apiFetch("GET", `/streamers/${encodeURIComponent(id)}/private`); el.value = r.private.national_id || ""; btn.style.display = "none"; }
+    try {
+      const r = await apiFetch("GET", `/streamers/${encodeURIComponent(id)}/private`);
+      if (editingId !== id) return;                       // เปิดฟอร์มคนอื่นไปแล้วระหว่างรอ
+      for (const [x, key] of Object.entries(masked)) if (String($(x).value).includes("*")) {
+        $(x).value = r.private[key] || "";
+        if (key === "national_id") nidStart = $(x).value; else extraStart[key] = $(x).value;     // แค่เปิดดู ไม่นับว่าแก้
+      }
+      btn.style.display = "none";
+    }
     catch (e) { toast(e.message, "bad"); }
     finally { btn.disabled = false; }
   };
