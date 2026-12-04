@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CSP: สคริปต์ในหน้านี้อนุญาตด้วย hash ของเนื้อหา ถ้าแก้อะไรในบล็อก script (รวมบรรทัด CDM_CONFIG) ต้องรัน node tools/csp.cjs ก่อน commit ทุกครั้ง ไม่งั้นเบราว์เซอร์จะไม่รันสคริปต์และหน้าจะว่างเปล่า (ตรวจได้ด้วย node tools/csp.cjs แล้วตามด้วยตัวเลือก check) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-sx7lzH+aoId+cuuhp3Ln0aF+NgD7AJaLtNOhGtsUBTI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-hPTIvMrMf/UQG3McsEl9BcYUkSZW4SFFdowKNiDzCKQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CDM Contract Console</title>
 <meta name="theme-color" content="#070b09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -676,7 +676,7 @@
         <div class="f"><label>วันจบสัญญา <span class="req">*</span></label><span class="dt"><input class="dtxt" data-for="b_end" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="b_end"></span></span></div>
         <div class="f"><label>สกุลเงิน <span class="req">*</span></label><select id="b_currency">
           <option>PHP</option><option selected>THB</option><option>USD</option></select></div>
-        <div class="f" id="gameField" style="display:none"><label>เกม <span class="req">*</span></label>
+        <div class="f" id="gameField" style="display:none"><label>เกม <span class="req" id="b_gameReq">*</span></label>
           <select id="b_game"></select></div>
       </div>
       <div class="row" style="margin-top:12px">
@@ -960,6 +960,7 @@
         <div class="f"><label>Wallet points</label><input id="e_wallet" inputmode="decimal"></div>
         <div class="f"><label>คลิป/ไลฟ์ ต่อเดือน</label><input id="e_clips" inputmode="numeric"></div>
         <div class="f"><label>อีเมลผู้เซ็น</label><input id="e_signer"></div>
+        <div class="f" id="e_followersField" style="display:none"><label>ผู้ติดตาม ณ วันเซ็น</label><input id="e_followers" inputmode="numeric"></div>
         <div class="f"><label>วันที่ทำสัญญา</label><span class="dt"><input class="dtxt" data-for="e_cdate" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="e_cdate"></span></span></div>
         <div class="f"><label>วันเริ่มสัญญา</label><span class="dt"><input class="dtxt" data-for="e_start" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="e_start"></span></span></div>
         <div class="f"><label>วันจบสัญญา</label><span class="dt"><input class="dtxt" data-for="e_end" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="e_end"></span></span></div>
@@ -1533,7 +1534,7 @@ const TRACKER_COLS = ["contract_id","batch_id","streamer_id","streamer_name","pr
   "draft_file_url_contract_nda","draft_file_url_mou","error_message","qa_status","qa_result","approved_by",
   "approved_at","adobe_agreement_id","adobe_status","sent_at","signed_at","signed_file_url","expiry_alert_30",
   "expiry_alert_14","expiry_alert_7","last_reminder_at","created_at","updated_at",
-  "clips_per_month","min_days_per_month"];
+  "clips_per_month","min_days_per_month","followers_at_signing"];
 const STREAMER_COLS = ["streamer_id","streamer_name","legal_name","email","phone","address","platform",
   "channel_url","project","active_status","notes","updated_at",
   "legal_name_th","address_th","national_id",
@@ -1725,7 +1726,14 @@ function checkContractRow(row, allRows){
           e.push(`Project_Master ของ ${row.project} ยังไม่ได้ใส่ min_days_per_month`);
       }
       // ข้อมูลในโปรไฟล์ที่ template ของแถวนี้ต้องใช้ — ตรวจด้วยกฎเดียวกับตอนสร้างรอบสัญญา
-      if (s) e.push(...profileErrorsFor(s, need));
+      if (s) e.push(...profileErrorsFor(s, need, row));
+      if (need.has("FOLLOWERS_AT_SIGNING")) e.push(...followerErrors(row.followers_at_signing));
+      if (usdTemplate(need)){
+        if (up(row.currency) !== "USD") e.push("ชุดเอกสารนี้ต้องใช้สกุลเงิน USD");
+        e.push(...usdFeeErrors(blank(row.fee) ? row.fee_usd : row.fee, need));
+      }
+      if (need.has("GAME_NAME") && want.some(d => /^PARTNER_STREAMER_AGREEMENT_ID(_|$)/.test(up(d))) && blank(row.game_name))
+        e.push("ชุดเอกสารนี้ต้องระบุเกม");
 
       const PROJ_FIELD = { COMPANY_REPRESENTATIVE:"company_representative", WITNESS_NAME:"witness_name" };
       for (const v of need){
@@ -1743,6 +1751,7 @@ function checkContractRow(row, allRows){
     String(r.streamer_id)===String(row.streamer_id) &&
     String(r.project)===String(row.project) &&
     String(r.contract_type_bundle)===String(row.contract_type_bundle) &&
+    String(r.game_name||"").trim()===String(row.game_name||"").trim() &&
     String(r.contract_start)===String(row.contract_start) &&
     String(r.contract_end)===String(row.contract_end);
 
@@ -2136,6 +2145,15 @@ function neededVars(){
     .forEach(v => s.add(v.toUpperCase())));
   return s;
 }
+/** ตัวแปรที่ชุดเอกสารของแถวสัญญาหนึ่ง ๆ ต้องใช้ (ใช้กับแถวที่มีอยู่แล้ว: ตรวจสอบ / แก้ / ต่ออายุ) */
+function varsFor(project, bundle){
+  const docs = String(bundle || "").split("+").map(x => up(x.trim())).filter(Boolean);
+  const s = new Set();
+  activeTemplates().filter(t => String(t.project) === String(project) && docs.includes(up(t.doc_type)))
+    .forEach(t => String(t.placeholders || "").split(",").map(x => x.trim().replace(/[{}]/g,"").toUpperCase())
+      .filter(Boolean).forEach(v => s.add(v)));
+  return s;
+}
 const needsGame    = () => neededVars().has("GAME_NAME");
 const supportsC12  = () => neededVars().has("CLAUSE_12_BODY");
 
@@ -2145,19 +2163,30 @@ function bundleGame(){
   const g = [...new Set(chosenTemplates().map(t => (t.game_name||"").trim()).filter(Boolean))];
   return g.length === 1 ? g[0] : "";
 }
-/** เหลือไว้เผื่อ template รุ่นเก่าที่ยังใช้ {{GAME_NAME}} เป็นตัวแปร */
+/* ช่องเลือกเกม — กติกาเดียวกับตัวสร้างเอกสาร:
+   - แม่แบบที่ฝังชื่อเกมไว้แล้ว (Revo) ใช้เกมนั้นเสมอ ไม่ให้เลือก
+   - สัญญา Cabal ID (และโครงการที่ไม่มีชื่อเกมของตัวเอง) ต้องเลือกเอง ไม่เติมให้
+   - ที่เหลือ (เช่น Cabal PH) เว้นว่าง = พิมพ์ชื่อเกมตามโครงการ */
+const projectGame = () => String((DB.sheet.projects.find(p => String(p.project_code) === $("b_project").value) || {}).game_name || "").trim();
+const mustPickGame = () => needsGame() && !bundleGame() &&
+  (chosenTemplates().some(t => /^PARTNER_STREAMER_AGREEMENT_ID(_|$)/.test(up(t.doc_type))) || !projectGame());
+/** ชื่อเกมที่จะบันทึกลงแถวสัญญาของรอบนี้ */
+const batchGame = () => bundleGame() || (needsGame() ? $("b_game").value : "");
 function syncGameField(){
-  const on = needsGame();
+  const on = needsGame() && !bundleGame();
   $("gameField").style.display = on ? "" : "none";
-  if (!on) return;
-  const sel = $("b_game"), keep = sel.value;
-  const games = [...new Set(
-    (DB.sheet.templates||[]).map(t => t.game_name).filter(Boolean)
-      .concat((DB.sheet.dropdowns||[]).map(r => r.game_name).filter(Boolean))
-  )].sort();
-  sel.innerHTML = games.length
-    ? games.map(g => `<option${g===keep?" selected":""}>${esc(g)}</option>`).join("")
-    : `<option value="">— ยังไม่มีรายชื่อเกมในชีต —</option>`;
+  const sel = $("b_game"), key = $("b_project").value + "|" + $("b_bundle").value;
+  const keep = sel.dataset.key === key ? sel.value : "";     // เปลี่ยนโครงการ/ชุดเอกสาร = เริ่มเลือกใหม่
+  sel.dataset.key = key;
+  if (!on){ sel.innerHTML = ""; return; }
+  const embedded = new Set((DB.sheet.templates||[]).map(t => String(t.game_name||"").trim()).filter(Boolean));
+  let games = [...new Set((DB.sheet.dropdowns||[]).map(r => String(r.game_name||"").trim()).filter(Boolean))]
+    .filter(g => !embedded.has(g)).sort();
+  if (!games.length) games = [...embedded].sort();
+  const must = mustPickGame();
+  $("b_gameReq").style.display = must ? "" : "none";
+  sel.innerHTML = `<option value="">${must ? "— เลือกเกม —" : esc("ตามโครงการ: " + projectGame())}</option>` +
+    games.map(g => `<option${g===keep?" selected":""}>${esc(g)}</option>`).join("");
 }
 function renderTplInfo(){
   const tpls = chosenTemplates();
@@ -2199,7 +2228,7 @@ function pickerRows(){
 function refreshRow(sid){
   const row = $("picker").querySelector(`.it[data-row="${CSS.escape(sid)}"]`);
   if (!row) return;
-  const ov = selected[sid] || {}, bad = payErrors(ov).concat(workErrors(ov));
+  const ov = selected[sid] || {}, bad = memberErrors(ov, findStreamer(sid) || {});
   const txt = compensationText(ov.fee, $("b_currency").value, ov.wallet);
   row.querySelector(".rowmsg").innerHTML = bad.length
     ? `<div class="warnrow">${esc(bad.join(" · "))}</div>`
@@ -2219,7 +2248,7 @@ function renderPicker(){
   $("picker").innerHTML = list.map(s => {
     const on = !!selected[s.streamer_id], ov = selected[s.streamer_id] || {};
     const chk = checkStreamer(s);
-    const bad = on ? payErrors(ov).concat(workErrors(ov), profileErrors(s)) : [];
+    const bad = on ? memberErrors(ov, s) : [];
     const txt = on ? compensationText(ov.fee, cur, ov.wallet) : "";
     const cbid = "pick_" + s.streamer_id.replace(/[^A-Za-z0-9_-]/g, "");
     const dflt = !on && (s.default_fee || s.default_wallet_points)
@@ -2246,6 +2275,7 @@ function renderPicker(){
         ${box("fee", "ค่าจ้าง")}
         ${box("wallet", "points")}
         ${needsWork() ? box("clips", "คลิป/ไลฟ์", "จำนวนคลิป+ไลฟ์ขั้นต่ำต่อเดือน (ต้องอย่างน้อย 7)") : ""}
+        ${needsFollowers() ? box("followersAtSigning", "ผู้ติดตาม", "จำนวนผู้ติดตาม ณ วันเซ็นสัญญา") : ""}
       </span></div>`;
   }).join("") || `<div class="empty">ไม่มีใครตรงกับที่กรองไว้ — ลองล้างคำค้น หรือเอา “เฉพาะโครงการนี้” ออก</div>`;
 
@@ -2324,13 +2354,29 @@ const STREAMER_VAR = {
   EMAIL:         { label:"อีเมล",                     get:s=>s.email },
 };
 
+/** ตัวแปรจากข้อมูลส่วนตัว/ธนาคาร/เกม — ตัวสร้างเอกสารอ่านจากข้อมูลในระบบ จึงตรวจกับข้อมูลที่ดึงจากระบบ
+    (ตัวแปรที่ตัวสร้างยอมให้ว่าง เช่น TIN, SWIFT, PHONE ไม่อยู่ในรายการนี้) */
+const SYSTEM_VAR = {
+  BANK_NAME:           { label:"ชื่อธนาคาร",      key:"bank_name" },
+  BANK_ACCOUNT_NAME:   { label:"ชื่อบัญชี",        key:"bank_account_name" },
+  BANK_ACCOUNT_NO:     { label:"เลขที่บัญชี",      key:"bank_account_no" },
+  BANK_ACCOUNT_NUMBER: { label:"เลขที่บัญชี",      key:"bank_account_no" },
+  GAME_ACCOUNT_ID:     { label:"Game account ID", key:"game_account_id" },
+  MESSAGING_PLATFORM:  { label:"แอปแชท",          key:"messaging_platform" },
+  STREAMER_PHONE:      { label:"เบอร์โทร",         key:"phone" },
+  STREAMER_ADDRESS:    { label:"ที่อยู่ภาษาอังกฤษ", key:"address" },
+  PRIMARY_CHANNEL:     { label:"ลิงก์ช่อง",        key:"channel_url" },
+  CHANNEL_PLATFORM:    { label:"แพลตฟอร์ม",       key:"platform" },
+  STREAMER_ID_NUMBER:  { label:"เลขบัตร/พาสปอร์ต",  key:"national_id" },
+};
+
 /** ข้อมูลในโปรไฟล์ที่ชุดเอกสารนี้ต้องใช้จริง — สัญญาไทยไม่ต้องมีข้อมูลอังกฤษ และกลับกัน
     เกณฑ์ต้องตรงกับ WF-01 ไม่งั้นคอนโซลบอกว่าผ่านแต่ n8n ตีกลับ */
 function profileErrors(s){ return profileErrorsFor(s, neededVars()); }
 
 /** แยกออกมาเพื่อให้ฝั่ง “ตรวจสอบ” ใช้ได้ด้วย — แถวในชีตรู้ชุดเอกสารของตัวเอง
     ไม่ใช่ชุดที่กำลังเลือกอยู่ในแท็บสร้างรอบสัญญา */
-function profileErrorsFor(s, need){
+function profileErrorsFor(s, need, row){
   const e = [];
   for (const v of need){
     const d = STREAMER_VAR[v];
@@ -2345,7 +2391,20 @@ function profileErrorsFor(s, need){
       e.push(nid === "" ? "ชุดเอกสารนี้ต้องใช้เลขบัตรประชาชน"
                         : "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก");
   }
-  return e;
+  if (API_MODE){
+    const sys = sheetStreamer(s.streamer_id) || s;
+    for (const v of need){
+      const d = SYSTEM_VAR[v];
+      if (d && blank(sys[d.key]) && !(v === "GAME_ACCOUNT_ID" && !blank(row?.game_account_id)))
+        e.push("ชุดเอกสารนี้ต้องใช้" + d.label);
+    }
+    if (need.has("STREAMER_NIK")){
+      const nik = String(sys.national_id || "").replace(/[\s.-]/g, "");
+      if (!(nik.includes("*") ? Number(sys.national_id_digits) === 16 : /^\d{16}$/.test(nik)))
+        e.push(nik === "" ? "ชุดเอกสารนี้ต้องใช้เลข NIK" : "เลข NIK ต้องเป็นตัวเลข 16 หลัก");
+    }
+  }
+  return [...new Set(e)];
 }
 
 /** ค่าตอบแทนของคนหนึ่ง — ต้องมีอย่างน้อยหนึ่งอย่างที่มากกว่า 0 */
@@ -2375,6 +2434,27 @@ function workErrors(ov){
   if (proj && blank(proj.min_days_per_month))
     e.push(`Project_Master ของ ${$("b_project").value} ยังไม่ได้ใส่ min_days_per_month`);
   return e;
+}
+
+const needsFollowers = () => neededVars().has("FOLLOWERS_AT_SIGNING");
+const cleanCount = v => String(v ?? "").replace(/[,\s]/g, "");
+/** จำนวนผู้ติดตาม ณ วันเซ็น — เป็นค่าของสัญญาแต่ละฉบับ จึงไม่เติมจากของเดิมให้ */
+function followerErrors(v){
+  const c = cleanCount(v);
+  if (!c) return ["ยังไม่ได้ใส่จำนวนผู้ติดตาม ณ วันเซ็น"];
+  return /^\d{1,9}$/.test(c) ? [] : ["จำนวนผู้ติดตามต้องเป็นตัวเลขจำนวนเต็ม"];
+}
+/** แม่แบบที่พิมพ์ค่าจ้างเป็น USD */
+const usdTemplate = need => need.has("FEE_USD") || need.has("FEE_IN_WORDS");
+function usdFeeErrors(fee, need){
+  if (need.has("FEE_IN_WORDS") && money(fee) <= 0) return ["ชุดเอกสารนี้ต้องใส่ค่าจ้างมากกว่า 0"];
+  if (need.has("FEE_USD") && blank(fee)) return ["ชุดเอกสารนี้ต้องใส่ค่าจ้าง (ได้เฉพาะ points ให้ใส่ 0)"];
+  return [];
+}
+/** ข้อผิดพลาดทั้งหมดของหนึ่งคนในรอบที่กำลังสร้าง — ใช้ทั้งใต้ชื่อและกล่องตรวจก่อนสร้าง */
+function memberErrors(ov, s){
+  return payErrors(ov).concat(usdFeeErrors(ov.fee, neededVars()), workErrors(ov),
+    needsFollowers() ? followerErrors(ov.followersAtSigning) : [], profileErrors(s));
 }
 
 $("bulkApply").addEventListener("click", () => {
@@ -2407,7 +2487,8 @@ function batchErrors(){
   if ($("b_start").value && $("b_end").value && new Date($("b_end").value) <= new Date($("b_start").value))
     e.push("วันจบต้องอยู่หลังวันเริ่ม");
   if (blank($("b_currency").value)) e.push("ไม่ได้เลือกสกุลเงิน");
-  if (needsGame() && blank($("b_game").value)) e.push("template ที่เลือกต้องระบุเกม แต่ยังไม่ได้เลือก");
+  if (mustPickGame() && blank(batchGame())) e.push("template ที่เลือกต้องระบุเกม แต่ยังไม่ได้เลือก");
+  if (usdTemplate(neededVars()) && $("b_currency").value !== "USD") e.push("ชุดเอกสารนี้ต้องเลือกสกุลเงินเป็น USD");
   if (!Object.keys(selected).length) e.push("ยังไม่ได้เลือกสตรีมเมอร์");
   return e;
 }
@@ -2427,6 +2508,7 @@ function buildRows(members){
     const wallet = blank(m.ov.wallet) ? "" : String(m.ov.wallet).replace(/,/g,"");
     return { cid, s:m.s, fee, wallet,
       clips: blank(m.ov.clips) ? "" : String(m.ov.clips).trim(),
+      followers: needsFollowers() ? cleanCount(m.ov.followersAtSigning) : "",
       // ข้อ 12 พิมพ์วันที่สัญญาเดิมเอง ไม่ได้อิงแถวเดิมในชีต — จึงไม่มีทางหายเงียบ ๆ เพราะแถวเดิมถูกลบ
       prevDate: m.ov.renew ? (parseDMY(m.ov.prevDateText) || "") : "",
       text: compensationText(fee, $("b_currency").value, wallet) };
@@ -2435,7 +2517,7 @@ function buildRows(members){
 /** สร้างแถวสัญญาต่ออายุจากสัญญาเดิมที่ใกล้หมด — คัดลอกเงื่อนไข (ค่าจ้าง/ชุดเอกสาร/เกม) มาจากของเดิมทั้งหมด
     เริ่มวันถัดจากวันหมดอายุเดิม 1 วัน และตั้งข้อ 12 ให้อ้างสัญญาเดิมอัตโนมัติ (เทมเพลตที่ไม่มีข้อ 12 จะไม่ใช้ค่านี้เอง)
     contractDate แก้ได้เอง (ค่าตั้งต้น = วันนี้) เผื่อสัญญาทำจริงคนละวันกับวันที่กดในคอนโซล */
-function buildRenewalRow(oldRow, months, contractDate){
+function buildRenewalRow(oldRow, months, contractDate, followers){
   const start = addDaysISO(oldRow.contract_end, 1);
   const end = addMonthsISO(start, months);
   const ym = start.slice(0, 7).replace("-", "");
@@ -2455,6 +2537,7 @@ function buildRenewalRow(oldRow, months, contractDate){
     fee: oldRow.fee, currency: oldRow.currency, wallet_points: oldRow.wallet_points,
     previous_contract_date: oldRow.contract_date,
     clips_per_month: oldRow.clips_per_month,
+    followers_at_signing: cleanCount(followers),     // ค่า ณ วันเซ็นฉบับใหม่ ไม่ก็อปของเดิม
     signer_email: oldRow.signer_email, status: "DRAFT", generation_requested: "YES",
     created_at: now, updated_at: now,
   });
@@ -2465,13 +2548,14 @@ function buildRenewalRow(oldRow, months, contractDate){
 function existingConflict(streamerId){
   const key = {
     project: $("b_project").value.trim(), bundle: $("b_bundle").value,
-    start: $("b_start").value, end: $("b_end").value,
+    start: $("b_start").value, end: $("b_end").value, game: batchGame(),
   };
   if (!key.start || !key.end) return null;
   return DB.sheet.tracker.concat(DB.pending).find(r =>
     String(r.streamer_id) === String(streamerId) &&
     String(r.project) === key.project &&
     String(r.contract_type_bundle) === key.bundle &&
+    String(r.game_name || "").trim() === key.game &&
     String(r.contract_start) === key.start &&
     String(r.contract_end) === key.end &&
     !["CANCELLED","DECLINED","EXPIRED"].includes(up(r.status))
@@ -2486,7 +2570,7 @@ function currentMembers(){
     if (clash) chk.errors = chk.errors.concat(
       [`มีสัญญาช่วงนี้อยู่แล้ว: ${clash.contract_id} (${clash.status || "รอส่งขึ้นชีต"})`]);
     const ov = selected[id];
-    chk.errors = chk.errors.concat(payErrors(ov), workErrors(ov), profileErrors(s));
+    chk.errors = chk.errors.concat(memberErrors(ov, s));
     // ติ๊กข้อ 12 ไว้ ต้องมีวันที่สัญญาเดิมที่ถูกรูปแบบเสมอ ไม่งั้นข้อ 12 จะหายไปเงียบ ๆ ตอนสร้างจริง
     if (ov.renew){
       if (blank(ov.prevDateText)) chk.errors.push("ติ๊กข้อ 12 ไว้ แต่ยังไม่ได้กรอกวันที่สัญญาเดิม");
@@ -2698,12 +2782,13 @@ $("makeBatch").addEventListener("click", async () => {
     const o={}; TRACKER_COLS.forEach(k=>o[k]="");
     Object.assign(o, {
       contract_id:r.cid, batch_id:bid, streamer_id:r.s.streamer_id, streamer_name:r.s.streamer_name,
-      project:$("b_project").value, game_name: needsGame() ? $("b_game").value : bundleGame(),
+      project:$("b_project").value, game_name: batchGame(),
       contract_type_bundle:$("b_bundle").value, template_version:"v1",
       contract_date:$("b_cdate").value, contract_start:$("b_start").value, contract_end:$("b_end").value,
       fee:r.fee, currency:$("b_currency").value, wallet_points:r.wallet,
       previous_contract_date: r.prevDate,
       clips_per_month:r.clips,
+      followers_at_signing:r.followers,
       signer_email:r.s.email, status:"DRAFT", generation_requested:"YES",
       created_at:now, updated_at:now,
     });
@@ -2752,10 +2837,14 @@ $("renewGo").addEventListener("click", async () => {
   const built = [], problems = [];
   rows.forEach(old => {
     const s = findStreamer(old.streamer_id);
-    const chk = checkStreamer(s);
-    if (chk.errors.length){ problems.push(`${old.streamer_name || old.streamer_id}: ${chk.errors.join(", ")}`); return; }
     const sel = renewSel[old.contract_id];
-    built.push(buildRenewalRow(old, sel.months, sel.contractDate));
+    const need = varsFor(old.project, old.contract_type_bundle);
+    const errs = checkStreamer(s).errors.concat(
+      s ? profileErrorsFor(sheetStreamer(old.streamer_id) || s, need, old) : [],
+      need.has("FOLLOWERS_AT_SIGNING") ? followerErrors(sel.followers) : []);
+    if (errs.length){ problems.push(`${old.streamer_name || old.streamer_id}: ${errs.join(", ")}`); return; }
+    built.push(buildRenewalRow(old, sel.months, sel.contractDate,
+      need.has("FOLLOWERS_AT_SIGNING") ? sel.followers : ""));
   });
 
   if (problems.length && !await ask({
@@ -3620,8 +3709,6 @@ function previewVars(streamer, ov, game){
     PREVIOUS_CONTRACT_DATE: prevDate ? longDate(prevDate) : "",
     CLAUSE_12_HEADING:  prevDate ? "12. Contract termination and replacement clause" : "",
     // ── สัญญา Partner Streamer Agreement (Cabal PH) ── ต้องให้ผลตรงกับ WF-01
-    // GAME_ACCOUNT_ID / FOLLOWERS_AT_SIGNING ยังไม่มีช่องกรอกในหน้าสร้างรอบสัญญา
-    // (ต้องกรอกตรงในชีต Contract_Tracker ไปก่อนจนกว่าจะเพิ่มช่องกรอกในคอนโซล)
     COMPANY_REG_NO:        proj.company_registration_no || "",
     COMPANY_REP_POSITION:  proj.company_representative_position || "",
     COMPANY_NOTICE_EMAIL:  proj.company_notice_email || "",
@@ -3712,7 +3799,7 @@ function openPreview(streamerId){
   if (!tpls.length) return toast("ยังไม่ได้เลือกชุดเอกสาร","bad");
 
   PV.docs = tpls.map(t => {
-    const vars = previewVars(s, ov, t.game_name || bundleGame());
+    const vars = previewVars(s, ov, t.game_name || batchGame() || projectGame());
     return { name: t.template_name || t.template_id, key: previewKeyOf(t), vars,
              file: outputFileName(s, t.doc_type) };
   });
@@ -3918,6 +4005,8 @@ function openEdit(cid){
   $("e_wallet").value = r.wallet_points || "";
   $("e_clips").value  = r.clips_per_month || "";
   $("e_signer").value = r.signer_email || "";
+  $("e_followers").value = r.followers_at_signing || "";
+  $("e_followersField").style.display = varsFor(r.project, r.contract_type_bundle).has("FOLLOWERS_AT_SIGNING") ? "" : "none";
   $("e_cdate").value  = r.contract_date || "";
   $("e_start").value  = r.contract_start || "";
   $("e_end").value    = r.contract_end || "";
@@ -3976,6 +4065,10 @@ $("editSave").addEventListener("click", async () => {
     contract_date: $("e_cdate").value, contract_start: $("e_start").value, contract_end: $("e_end").value,
   };
   const bad = [];
+  if ($("e_followersField").style.display !== "none"){
+    patch.followers_at_signing = cleanCount($("e_followers").value);
+    bad.push(...followerErrors(patch.followers_at_signing));
+  }
   if (!blank(patch.signer_email) && !EMAIL_RE.test(patch.signer_email)) bad.push("อีเมลผิดรูปแบบ");
   if (patch.contract_start && patch.contract_end && new Date(patch.contract_end) <= new Date(patch.contract_start))
     bad.push("วันจบต้องอยู่หลังวันเริ่ม");
@@ -4475,12 +4568,14 @@ function render(){
   // ตัดคนที่ต่อไปแล้วออก — เช็คว่ามีแถวอื่นของคนเดียวกัน โปรเจกต์เดียวกัน ที่เริ่มหลังจากสัญญานี้หมดอายุหรือยัง
   const alreadyRenewed = r => allRows.some(o => DATE_RE.test(o.contract_start||"") &&
     String(o.streamer_id)===String(r.streamer_id) && String(o.project)===String(r.project) &&
+    String(o.game_name||"").trim()===String(r.game_name||"").trim() &&     // Mobile / PC / Revo ต่ออายุแยกกัน
     o.contract_start > r.contract_end);
   const expiring = tracker
     .filter(r => ACTIVE_ST.includes(up(r.status)) && DATE_RE.test(r.contract_end||"") && !alreadyRenewed(r))
     .map(r => ({ r, d: daysBetween(new Date(r.contract_end), today) }))
     .filter(x => x.d <= 30).sort((a,b)=>a.d-b.d);
   Object.keys(renewSel).forEach(cid => { if (!expiring.some(x=>x.r.contract_id===cid)) delete renewSel[cid]; });
+  const wantsFollowers = r => varsFor(r.project, r.contract_type_bundle).has("FOLLOWERS_AT_SIGNING");
   tbl($("tExpiry"), [
     ...(isViewer() ? [] : [
       { h:"", cls:"pickcell", f:x=>`<input type="checkbox" data-renew="${esc(x.r.contract_id)}" ${renewSel[x.r.contract_id]?"checked":""}>` },
@@ -4500,7 +4595,15 @@ function render(){
     // วันที่ทำสัญญาฉบับใหม่ — ตั้งต้นเป็นวันนี้ แต่แก้ได้ เผื่อทำสัญญาจริงคนละวันกับวันที่กดในคอนโซล
     { h:"วันที่ทำสัญญาใหม่", f:x=>`<input type="date" style="width:135px" data-renewdate="${esc(x.r.contract_id)}"
         value="${esc(renewSel[x.r.contract_id]?.contractDate ?? todayISO())}" ${renewSel[x.r.contract_id]?"":"disabled"}>` },
+    ...(expiring.some(x => wantsFollowers(x.r)) ? [{ h:"ผู้ติดตาม ณ วันเซ็น", f:x=> wantsFollowers(x.r)
+        ? `<input inputmode="numeric" style="width:110px" data-renewfollowers="${esc(x.r.contract_id)}"
+            value="${esc(renewSel[x.r.contract_id]?.followers || "")}" ${renewSel[x.r.contract_id]?"":"disabled"}>` : "—" }] : []),
   ], expiring, "ไม่มีสัญญาใกล้หมดอายุใน 30 วัน");
+  $("tExpiry").querySelectorAll("[data-renewfollowers]").forEach(inp =>
+    inp.addEventListener("input", () => {
+      const cid = inp.dataset.renewfollowers;
+      if (cid in renewSel) renewSel[cid].followers = inp.value.trim();
+    }));
   $("tExpiry").querySelectorAll("[data-editexp]").forEach(b =>
     b.addEventListener("click", () => openEdit(b.dataset.editexp)));
   $("tExpiry").querySelectorAll("[data-renew]").forEach(cb =>
@@ -4548,7 +4651,7 @@ function render(){
   /* ---- duplicates ---- */
   const groups = {};
   allRows.forEach(r => {
-    const k = [r.streamer_id,r.project,r.contract_type_bundle,r.contract_start,r.contract_end].join("|");
+    const k = [r.streamer_id,r.project,r.contract_type_bundle,String(r.game_name||"").trim(),r.contract_start,r.contract_end].join("|");
     (groups[k] = groups[k] || []).push(r);
   });
   const dupes = Object.values(groups).filter(g=>g.length>1);
