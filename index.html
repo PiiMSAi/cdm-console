@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CSP: สคริปต์ในหน้านี้อนุญาตด้วย hash ของเนื้อหา ถ้าแก้อะไรในบล็อก script (รวมบรรทัด CDM_CONFIG) ต้องรัน node tools/csp.cjs ก่อน commit ทุกครั้ง ไม่งั้นเบราว์เซอร์จะไม่รันสคริปต์และหน้าจะว่างเปล่า (ตรวจได้ด้วย node tools/csp.cjs แล้วตามด้วยตัวเลือก check) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-hPTIvMrMf/UQG3McsEl9BcYUkSZW4SFFdowKNiDzCKQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-UBTDnNdzO/qM1LJHaEBQFyO2wjjwyjGOfbO3X1vAQ1Y='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CDM Contract Console</title>
 <meta name="theme-color" content="#070b09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -675,7 +675,7 @@
         <div class="f"><label>วันเริ่มสัญญา <span class="req">*</span></label><span class="dt"><input class="dtxt" data-for="b_start" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="b_start"></span></span></div>
         <div class="f"><label>วันจบสัญญา <span class="req">*</span></label><span class="dt"><input class="dtxt" data-for="b_end" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><span class="dcal" title="เลือกจากปฏิทิน">📅<input type="date" id="b_end"></span></span></div>
         <div class="f"><label>สกุลเงิน <span class="req">*</span></label><select id="b_currency">
-          <option>PHP</option><option selected>THB</option><option>USD</option></select></div>
+          <option>PHP</option><option selected>THB</option><option>USD</option><option>IDR</option></select></div>
         <div class="f" id="gameField" style="display:none"><label>เกม <span class="req" id="b_gameReq">*</span></label>
           <select id="b_game"></select></div>
       </div>
@@ -1728,9 +1728,13 @@ function checkContractRow(row, allRows){
       // ข้อมูลในโปรไฟล์ที่ template ของแถวนี้ต้องใช้ — ตรวจด้วยกฎเดียวกับตอนสร้างรอบสัญญา
       if (s) e.push(...profileErrorsFor(s, need, row));
       if (need.has("FOLLOWERS_AT_SIGNING")) e.push(...followerErrors(row.followers_at_signing));
-      if (usdTemplate(need)){
-        if (up(row.currency) !== "USD") e.push("ชุดเอกสารนี้ต้องใช้สกุลเงิน USD");
-        e.push(...usdFeeErrors(blank(row.fee) ? row.fee_usd : row.fee, need));
+      const code = templateCurrency(need);
+      if (code){
+        /* แถวเก่าที่ยอดอยู่ใน fee_usd / fee_idr (ช่องค่าจ้างหลักว่าง) ระบบหลังบ้านยังใช้ได้ */
+        const alt = code === "USD" ? row.fee_usd : row.fee_idr;
+        if (up(row.currency) !== code && (need.has("FEE_IN_WORDS") || blank(alt)))
+          e.push(`ชุดเอกสารนี้ต้องใช้สกุลเงิน ${code}`);
+        else e.push(...templateFeeErrors(up(row.currency) === code && !blank(row.fee) ? row.fee : alt, need));
       }
       if (need.has("GAME_NAME") && want.some(d => /^PARTNER_STREAMER_AGREEMENT_ID(_|$)/.test(up(d))) && blank(row.game_name))
         e.push("ชุดเอกสารนี้ต้องระบุเกม");
@@ -2088,7 +2092,7 @@ $("b_game").addEventListener("change", renderBatchPreflight);
 
 /* ประโยคค่าตอบแทนที่จะลงในสัญญา — ต้องประกอบแบบเดียวกับ compensationText() ใน WF-01
    ห้ามให้เลข 0 โผล่ในสัญญา เช่น "0 Philippine Pesos and 2,500 Wallet Points" */
-const CURRENCY_NAMES = { PHP:"Philippine Pesos", THB:"Thai Baht", USD:"US Dollars" };
+const CURRENCY_NAMES = { PHP:"Philippine Pesos", THB:"Thai Baht", USD:"US Dollars", IDR:"Indonesian Rupiah" };
 const money = v => { const x = Number(String(v??"").replace(/,/g,"")); return isNaN(x) ? 0 : x; };
 function compensationText(fee, currency, points){
   const f = money(fee), p = money(points), parts = [];
@@ -2444,16 +2448,17 @@ function followerErrors(v){
   if (!c) return ["ยังไม่ได้ใส่จำนวนผู้ติดตาม ณ วันเซ็น"];
   return /^\d{1,9}$/.test(c) ? [] : ["จำนวนผู้ติดตามต้องเป็นตัวเลขจำนวนเต็ม"];
 }
-/** แม่แบบที่พิมพ์ค่าจ้างเป็น USD */
-const usdTemplate = need => need.has("FEE_USD") || need.has("FEE_IN_WORDS");
-function usdFeeErrors(fee, need){
+/** สกุลเงินที่แม่แบบพิมพ์ลงเอกสาร ("" = ไม่บังคับ) */
+const templateCurrency = need =>
+  need.has("FEE_USD") || need.has("FEE_IN_WORDS") ? "USD" : need.has("FEE_IDR") ? "IDR" : "";
+function templateFeeErrors(fee, need){
   if (need.has("FEE_IN_WORDS") && money(fee) <= 0) return ["ชุดเอกสารนี้ต้องใส่ค่าจ้างมากกว่า 0"];
-  if (need.has("FEE_USD") && blank(fee)) return ["ชุดเอกสารนี้ต้องใส่ค่าจ้าง (ได้เฉพาะ points ให้ใส่ 0)"];
+  if (templateCurrency(need) && blank(fee)) return ["ชุดเอกสารนี้ต้องใส่ค่าจ้าง (ได้เฉพาะ points ให้ใส่ 0)"];
   return [];
 }
 /** ข้อผิดพลาดทั้งหมดของหนึ่งคนในรอบที่กำลังสร้าง — ใช้ทั้งใต้ชื่อและกล่องตรวจก่อนสร้าง */
 function memberErrors(ov, s){
-  return payErrors(ov).concat(usdFeeErrors(ov.fee, neededVars()), workErrors(ov),
+  return payErrors(ov).concat(templateFeeErrors(ov.fee, neededVars()), workErrors(ov),
     needsFollowers() ? followerErrors(ov.followersAtSigning) : [], profileErrors(s));
 }
 
@@ -2488,7 +2493,8 @@ function batchErrors(){
     e.push("วันจบต้องอยู่หลังวันเริ่ม");
   if (blank($("b_currency").value)) e.push("ไม่ได้เลือกสกุลเงิน");
   if (mustPickGame() && blank(batchGame())) e.push("template ที่เลือกต้องระบุเกม แต่ยังไม่ได้เลือก");
-  if (usdTemplate(neededVars()) && $("b_currency").value !== "USD") e.push("ชุดเอกสารนี้ต้องเลือกสกุลเงินเป็น USD");
+  const code = templateCurrency(neededVars());
+  if (code && $("b_currency").value !== code) e.push(`ชุดเอกสารนี้ต้องเลือกสกุลเงินเป็น ${code}`);
   if (!Object.keys(selected).length) e.push("ยังไม่ได้เลือกสตรีมเมอร์");
   return e;
 }
