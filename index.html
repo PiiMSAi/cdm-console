@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- CSP: สคริปต์ในหน้านี้อนุญาตด้วย hash ของเนื้อหา ถ้าแก้อะไรในบล็อก script (รวมบรรทัด CDM_CONFIG) ต้องรัน node tools/csp.cjs ก่อน commit ทุกครั้ง ไม่งั้นเบราว์เซอร์จะไม่รันสคริปต์และหน้าจะว่างเปล่า (ตรวจได้ด้วย node tools/csp.cjs แล้วตามด้วยตัวเลือก check) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-UBTDnNdzO/qM1LJHaEBQFyO2wjjwyjGOfbO3X1vAQ1Y='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XjANddVpd9hj4ODpEGhC/z/J13IC5d6LF4Xq7P3CSZA=' 'sha256-ybePaBPDzDMHQpeux4HtMbvP4e7wKzZzvesQCCGOpHI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://cdm-contract-system-production.up.railway.app https://paocpduerqmvnkzlqvrr.supabase.co https://cdm-console-proxy.patsuang-cdm.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>CDM Contract Console</title>
 <meta name="theme-color" content="#070b09">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1353,9 +1353,13 @@ const addDaysISO = (iso, days) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + Number(days || 0))).toISOString().slice(0, 10);
 };
-const addMonthsISO = (iso, months) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1 + Number(months || 0), d)).toISOString().slice(0, 10);
+/** วันจบของสัญญายาว N เดือน = วันก่อนครบรอบ (เริ่ม 1 ม.ค. 2 เดือน จบ 28 ก.พ.)
+    ถ้าเดือนครบรอบไม่มีวันนั้น (เช่น 31 ก.พ.) ให้จบวันสุดท้ายของเดือนนั้น — ตรงกับวิธีนับใน duration() */
+const termEndISO = (start, months) => {
+  const [y, m, d] = start.split("-").map(Number);
+  const t = m - 1 + Number(months || 0);
+  const last = new Date(Date.UTC(y, t + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, t, d > last ? last : d - 1)).toISOString().slice(0, 10);
 };
 /** จำนวนเดือนของสัญญาเดิม ใช้ตั้งค่าเริ่มต้นของ "ต่อกี่เดือน" — เดาไม่ได้ก็ 3 เดือน */
 function monthsOf(a, b){
@@ -2525,7 +2529,7 @@ function buildRows(members){
     contractDate แก้ได้เอง (ค่าตั้งต้น = วันนี้) เผื่อสัญญาทำจริงคนละวันกับวันที่กดในคอนโซล */
 function buildRenewalRow(oldRow, months, contractDate, followers){
   const start = addDaysISO(oldRow.contract_end, 1);
-  const end = addMonthsISO(start, months);
+  const end = termEndISO(start, months);
   const ym = start.slice(0, 7).replace("-", "");
   const prefix = `CDM-${slug(oldRow.project)}-${ym}-`;
   const taken = takenIds();
